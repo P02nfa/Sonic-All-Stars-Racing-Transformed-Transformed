@@ -1,0 +1,54 @@
+name: Build unsigned iOS IPA
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: macos-15
+    steps:
+      - name: Check out project
+        uses: actions/checkout@v4
+
+      - name: Check out private game assets
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ secrets.GAME_ASSETS_REPO }}
+          token: ${{ secrets.GAME_ASSETS_TOKEN }}
+          path: private-assets
+
+      - name: Prepare original files
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p original/lib/armeabi-v7a original/obb
+          cp private-assets/lib/armeabi-v7a/libASN_App_Android_10_Unity.so original/lib/armeabi-v7a/
+          find private-assets -maxdepth 1 -type f -iname '*.apk' -exec cp {} original/ \;
+          if [ -d private-assets/obb ]; then cp -R private-assets/obb/. original/obb/; fi
+          test -f original/lib/armeabi-v7a/libASN_App_Android_10_Unity.so
+          compgen -G 'original/*.apk' >/dev/null || { echo "No APK found at the root of the private assets repo"; exit 1; }
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Install Python dependencies
+        run: python -m pip install --upgrade pip capstone pyelftools unicorn
+
+      - name: Build ANGLE for iOS
+        run: sh tools/ios/build_angle.sh
+
+      - name: Build unsigned IPA
+        run: sh tools/ios/build_app.sh
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: SASRTplus-unsigned-ipa
+          path: build-ios/SASRTplus.ipa
+          if-no-files-found: error
+          retention-days: 7
