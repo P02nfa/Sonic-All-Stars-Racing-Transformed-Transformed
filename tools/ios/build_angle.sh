@@ -18,6 +18,8 @@ if [ ! -d depot_tools ]; then
 fi
 export PATH="$WORK/depot_tools:$PATH"
 export DEPOT_TOOLS_UPDATE=0
+# GitHub's Python is already installed; use it instead of requiring depot_tools' bootstrap.
+export DEPOT_TOOLS_BOOTSTRAP_PYTHON3=0
 
 if [ ! -d angle/.git ]; then
   mkdir -p angle
