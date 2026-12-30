@@ -42,8 +42,32 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Set up Java for Ghidra
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
       - name: Install Python dependencies
         run: python -m pip install --upgrade pip capstone pyelftools unicorn
+
+      - name: Generate recompiler analysis
+        shell: bash
+        run: |
+          set -euo pipefail
+          python tools/data_tables.py
+          GHIDRA_ZIP="$RUNNER_TEMP/ghidra.zip"
+          curl -fL "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_12.2_build/ghidra_12.2_PUBLIC_20261016.zip" -o "$GHIDRA_ZIP"
+          unzip -q "$GHIDRA_ZIP" -d "$RUNNER_TEMP"
+          GHIDRA="$RUNNER_TEMP/ghidra_12.2_PUBLIC"
+          mkdir -p ghidra-export
+          "$GHIDRA/support/analyzeHeadless" "$RUNNER_TEMP/ghidra-project" SASRT \
+            -import "$GITHUB_WORKSPACE/original/lib/armeabi-v7a/libASN_App_Android_10_Unity.so" \
+            -scriptPath "$GITHUB_WORKSPACE/tools/ghidra" \
+            -postScript ExportListing.java "$GITHUB_WORKSPACE/ghidra-export" \
+            -deleteProject
+          python tools/pcrel_code_addrs.py ghidra-export
+          python tools/m1_analyze.py ghidra-export
 
       - name: Build ANGLE for iOS
         run: sh tools/ios/build_angle.sh
