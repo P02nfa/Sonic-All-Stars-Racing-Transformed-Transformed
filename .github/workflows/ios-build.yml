@@ -32,7 +32,7 @@ jobs:
           set -euo pipefail
           mkdir -p original/lib/armeabi-v7a original/obb
           cp private-assets/lib/armeabi-v7a/libASN_App_Android_10_Unity.so original/lib/armeabi-v7a/
-          find private-assets -maxdepth 1 -type f -iname '*.apk' -exec cp {} original/ \;
+          find private-assets -maxdepth 1 -type f -iname '*.apk' -exec cp {} original/ \\;
           if [ -d private-assets/obb ]; then cp -R private-assets/obb/. original/obb/; fi
           test -f original/lib/armeabi-v7a/libASN_App_Android_10_Unity.so
           compgen -G 'original/*.apk' >/dev/null || { echo "No APK found at the root of the private assets repo"; exit 1; }
@@ -60,11 +60,11 @@ jobs:
           curl -fL "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_12.2_build/ghidra_12.2_PUBLIC_20261016.zip" -o "$GHIDRA_ZIP"
           unzip -q "$GHIDRA_ZIP" -d "$RUNNER_TEMP"
           GHIDRA="$RUNNER_TEMP/ghidra_12.2_PUBLIC"
-          mkdir -p ghidra-export
-          "$GHIDRA/support/analyzeHeadless" "$RUNNER_TEMP/ghidra-project" SASRT \
-            -import "$GITHUB_WORKSPACE/original/lib/armeabi-v7a/libASN_App_Android_10_Unity.so" \
-            -scriptPath "$GITHUB_WORKSPACE/tools/ghidra" \
-            -postScript ExportListing.java "$GITHUB_WORKSPACE/ghidra-export" \
+          mkdir -p ghidra-export "$RUNNER_TEMP/ghidra-project"
+          "$GHIDRA/support/analyzeHeadless" "$RUNNER_TEMP/ghidra-project" SASRT \\
+            -import "$GITHUB_WORKSPACE/original/lib/armeabi-v7a/libASN_App_Android_10_Unity.so" \\
+            -scriptPath "$GITHUB_WORKSPACE/tools/ghidra" \\
+            -postScript ExportListing.java "$GITHUB_WORKSPACE/ghidra-export" \\
             -deleteProject
           python tools/pcrel_code_addrs.py ghidra-export
           python tools/m1_analyze.py ghidra-export
