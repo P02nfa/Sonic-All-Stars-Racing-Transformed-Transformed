@@ -1305,6 +1305,10 @@ class Program:
                 # all 394 are `addls pc, pc, rX, lsl #2`: case k jumps to addr + 8 + 4k (M1 counted cases from the cmp bound)
                 sa = int(r["addr"], 16) + B
                 self.switches[sa] = [sa + 8 + 4 * k for k in range(int(r["n_targets"]))]
+        # Seed callback observed in the iOS guest-fatal report. It is valid ARM code,
+        # but is only reached through a runtime function pointer and is not found by
+        # the static entry-point discovery above.
+        add(0x007b949c, "A", "observed_runtime_callback")
         self._starts = None
 
     def starts(self):
