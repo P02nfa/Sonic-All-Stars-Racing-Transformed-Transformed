@@ -38,6 +38,8 @@ extern "C" void (*guest_fatal_hook)(const char* msg);
 namespace {
 
 char g_crash_path[1024];
+// guest_fatal_hook writes the useful diagnostic first; the ensuing SIGABRT must not truncate it.
+volatile sig_atomic_t g_guest_fatal_reported = 0;
 
 void write_report(int fd, const char* what) {
     dprintf(fd, "*** %s\n    backtrace:\n", what);
@@ -64,12 +66,18 @@ void open_and_report(const char* what) {
 void on_signal(int sig, siginfo_t* si, void*) {
     char what[128];
     snprintf(what, sizeof what, "signal %d (%s) at address %p", sig, strsignal(sig), si ? si->si_addr : nullptr);
-    open_and_report(what);
+    if (sig == SIGABRT && g_guest_fatal_reported) {
+        // Keep the guest-fatal report intact; only mirror the abort backtrace to session stderr.
+        write_report(STDERR_FILENO, what);
+    } else {
+        open_and_report(what);
+    }
     signal(sig, SIG_DFL);
     raise(sig);
 }
 
 void on_guest_fatal(const char* msg) {
+    g_guest_fatal_reported = 1;
     std::string what = std::string("guest fatal: ") + msg;
     open_and_report(what.c_str());
 }
