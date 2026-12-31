@@ -5050,7 +5050,7 @@ void overrides_install() {
     quick_race_install();
     autorace_install();
     mobile_tour_install();
-    override_fn_00495f00 = wt_event_select_update;  // SAART+ Mobile Tour bookkeeping
+    // Diagnostic: Mobile Tour bookkeeping disabled while isolating startup crash.
     override_fn_0051f5a0 = pause_area_released;     // SAART+: no GET MORE RINGS / MORE GAMES on the pause menu
     override_fn_0058b094 = ai_upgrades;             // SAART+: opponents upgraded by difficulty
 }
