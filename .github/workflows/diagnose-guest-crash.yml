@@ -2,6 +2,9 @@ name: Diagnose guest crash addresses
 
 on:
   workflow_dispatch:
+  push:
+    paths:
+      - '.github/workflows/diagnose-guest-crash.yml'
 
 permissions:
   contents: read
