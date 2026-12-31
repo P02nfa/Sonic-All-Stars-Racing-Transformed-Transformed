@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/ios-build.yml'
       - 'tools/ios/build_angle.sh'
+      - 'tools/lift.py'
       - 'runtime/mobile_tour.cpp'
       - 'runtime/guest_dispatch.cpp'
       - 'platform/ios/ios_crash.mm'
