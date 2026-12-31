@@ -96,6 +96,21 @@ void setup_world_tour(CPUState* c) {
     g_console = read_arrays();
     g_mobile_ready = false;
     g_mobile_open = false;
+
+    // The mobile tables exist only in the optional SAART+ add-on. Do not call
+    // SetupWorldTourData a second time against the plain Android OBB: the game
+    // assumes its requested worksheet exists and can dereference a null result.
+    const std::string& addon = host_config().addon_file;
+    FILE* addon_file = addon.empty() ? nullptr : std::fopen(addon.c_str(), "rb");
+    if (!addon_file) {
+        g_mobile = Set{};
+        write_arrays(g_console.events, g_console.chapters);
+        host_log("[mobiletour] no SAART+ add-on; mobile tour skipped\\n");
+        c->r[15] = lr;
+        return;
+    }
+    std::fclose(addon_file);
+
     g_loading_mobile = true;
     c->r[14] = lr;
     fn_004e3e84_orig(c);
