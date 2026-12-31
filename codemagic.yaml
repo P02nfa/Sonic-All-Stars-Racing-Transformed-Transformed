@@ -1,0 +1,73 @@
+workflows:
+  saart-diagnostic-ios:
+    name: SAART diagnostic iOS IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 120
+
+    environment:
+      xcode: latest
+      groups:
+        - game_assets
+
+    scripts:
+      - name: Check out private game assets
+        script: |
+          set -euo pipefail
+          test -n "${GAME_ASSETS_REPO:-}" || { echo "GAME_ASSETS_REPO is missing"; exit 1; }
+          test -n "${GAME_ASSETS_TOKEN:-}" || { echo "GAME_ASSETS_TOKEN is missing"; exit 1; }
+          git clone --depth 1 "https://x-access-token:${GAME_ASSETS_TOKEN}@github.com/${GAME_ASSETS_REPO}.git" private-assets
+
+      - name: Prepare original files
+        script: |
+          set -euo pipefail
+          mkdir -p original/lib/armeabi-v7a original/obb
+          cp private-assets/lib/armeabi-v7a/libASN_App_Android_10_Unity.so original/lib/armeabi-v7a/
+          for apk in private-assets/*.apk; do
+            [ -f "$apk" ] && cp "$apk" original/ || true
+          done
+          if [ -d private-assets/obb ]; then
+            cp -R private-assets/obb/. original/obb/
+          fi
+          test -f original/lib/armeabi-v7a/libASN_App_Android_10_Unity.so
+          compgen -G 'original/*.apk' >/dev/null || { echo "No APK found at the root of the private assets repo"; exit 1; }
+
+      - name: Set up Python dependencies
+        script: |
+          set -euo pipefail
+          python3 --version
+          python3 -m pip install --upgrade pip capstone pyelftools unicorn
+
+      - name: Set up Java for Ghidra
+        script: |
+          set -euo pipefail
+          brew install --quiet temurin@21
+          export JAVA_HOME="$(/usr/libexec/java_home -v 21)"
+          echo "JAVA_HOME=$JAVA_HOME" >> "$CM_ENV"
+          echo "$JAVA_HOME/bin" >> "$CM_ENV"
+
+      - name: Generate recompiler analysis
+        script: |
+          set -euo pipefail
+          python3 tools/data_tables.py
+          GHIDRA_ZIP="$CM_BUILD_DIR/ghidra.zip"
+          curl -fL "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_12.2_build/ghidra_12.2_PUBLIC_20261016.zip" -o "$GHIDRA_ZIP"
+          unzip -q "$GHIDRA_ZIP" -d "$CM_BUILD_DIR"
+          GHIDRA="$CM_BUILD_DIR/ghidra_12.2_PUBLIC"
+          mkdir -p ghidra-export "$CM_BUILD_DIR/ghidra-project"
+          "$GHIDRA/support/analyzeHeadless" "$CM_BUILD_DIR/ghidra-project" SASRT -import "$CM_BUILD_DIR/original/lib/armeabi-v7a/libASN_App_Android_10_Unity.so" -scriptPath "$CM_BUILD_DIR/tools/ghidra" -postScript ExportListing.java "$CM_BUILD_DIR/ghidra-export" -deleteProject
+          python3 tools/pcrel_code_addrs.py ghidra-export
+          python3 tools/m1_analyze.py ghidra-export
+
+      - name: Build ANGLE for iOS
+        script: |
+          set -euo pipefail
+          sh tools/ios/build_angle.sh
+
+      - name: Build unsigned IPA
+        script: |
+          set -euo pipefail
+          sh tools/ios/build_app.sh
+
+    artifacts:
+      - build-ios/SASRTplus.ipa
+      - build-ios/**/*.log
