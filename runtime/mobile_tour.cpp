@@ -478,11 +478,8 @@ void mobile_tour_character_select() {
 }
 
 void mobile_tour_install() {
-    override_fn_0042e5f4 = get_worksheet;
-    override_fn_004e3e84 = setup_world_tour;
-    override_fn_00473b78 = profile_load;
-    override_fn_00480578 = profile_save;
-    override_fn_004c34d0 = event_select_finish;
+    // Diagnostic build: leave all Mobile Tour overrides uninstalled.
+    // This lets the game's original World Tour initialization run unchanged.
 }
 
 }  // namespace guest
