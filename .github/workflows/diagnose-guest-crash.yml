@@ -39,6 +39,15 @@ jobs:
       - name: Generate address-taken function map
         run: python tools/data_tables.py
 
+      - name: Prepare minimal analysis indexes
+        shell: bash
+        run: |
+          mkdir -p analysis
+          printf 'entry,verdict\\n' > analysis/thumb_functions.csv
+          printf 'start,thumb\\n' > analysis/unnamed_code.csv
+          printf 'target,target_mode_bit\\n' > analysis/pcrel_code_addrs.csv
+          printf 'kind,addr,n_targets\\n' > analysis/indirect_branches.csv
+
       - name: Lift crashing guest functions
         shell: bash
         run: |
