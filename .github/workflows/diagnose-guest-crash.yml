@@ -57,7 +57,7 @@ jobs:
           sys.path.insert(0, "tools")
           from lift import Program, lift_function
           p = Program()
-          for addr in (0x007b98fc, 0x007f5e54):
+          for addr in (0x007b98fc, 0x007f5e54, 0x007b949c):
               code, info = lift_function(p, addr, "A")
               name = f"fn_{addr:08x}"
               with open(f"{name}.c.txt", "w") as f:
