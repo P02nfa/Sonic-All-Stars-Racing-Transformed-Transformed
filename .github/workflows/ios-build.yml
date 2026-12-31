@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/ios-build.yml'
       - 'tools/ios/build_angle.sh'
+      - 'runtime/mobile_tour.cpp'
 
 permissions:
   contents: read
