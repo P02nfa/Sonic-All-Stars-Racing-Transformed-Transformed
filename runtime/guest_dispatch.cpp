@@ -17,6 +17,8 @@ GUEST_TLS uint32_t t_excl_armed = 0;
 GUEST_TLS uint64_t t_excl_val = 0;
 }
 
+static thread_local uint32_t t_last_guest_call_target = 0;
+
 static void dump_state(const CPUState* c) {
     for (int i = 0; i < 16; ++i)
         std::fprintf(stderr, "  r%-2d = 0x%08x%s", i, c->r[i], (i % 4 == 3) ? "\n" : "");
@@ -39,8 +41,12 @@ extern "C" GUEST_NORETURN void guest_trap(CPUState* c, uint32_t site, const char
 }
 
 extern "C" GUEST_NORETURN void guest_bad_return(CPUState* c, uint32_t expected, uint32_t site) {
-    static char msg[256];
-    std::snprintf(msg, sizeof msg, "call at 0x%08x returned to 0x%08x, expected 0x%08x", site, c->r[15], expected);
+    static thread_local char msg[768];
+    int used = std::snprintf(msg, sizeof msg,
+        "call at 0x%08x returned to 0x%08x, expected 0x%08x; last guest_call target 0x%08x; registers:",
+        site, c->r[15], expected, t_last_guest_call_target);
+    for (int i = 0; i < 16 && used > 0 && (size_t)used < sizeof msg; ++i)
+        used += std::snprintf(msg + used, sizeof msg - (size_t)used, " r%d=0x%08x", i, c->r[i]);
     fatal(c, msg);
 }
 
@@ -116,4 +122,5 @@ extern "C" void guest_call(CPUState* c, uint32_t target) {
     if (!fn)
         guest_trap(c, target, "indirect branch to an address with no lifted function");
     fn(c);
+    t_last_guest_call_target = target;
 }
