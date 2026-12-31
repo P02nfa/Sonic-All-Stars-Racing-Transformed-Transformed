@@ -31,19 +31,22 @@ workflows:
           test -f original/lib/armeabi-v7a/libASN_App_Android_10_Unity.so
           compgen -G 'original/*.apk' >/dev/null || { echo "No APK found at the root of the private assets repo"; exit 1; }
 
-      - name: Set up Python dependencies
+      - name: Set up Python 3.12 dependencies
         script: |
           set -euo pipefail
-          python3 --version
-          python3 -m pip install --upgrade pip capstone pyelftools unicorn
+          brew install python@3.12
+          PYTHON_PREFIX="$(brew --prefix python@3.12)"
+          "$PYTHON_PREFIX/bin/python3.12" -m venv "$CM_BUILD_DIR/.venv"
+          "$CM_BUILD_DIR/.venv/bin/python" -m pip install --upgrade pip capstone pyelftools unicorn
+          echo "PATH=$CM_BUILD_DIR/.venv/bin:$PYTHON_PREFIX/bin:$PATH" >> "$CM_ENV"
 
       - name: Set up Java for Ghidra
         script: |
           set -euo pipefail
-          brew install --quiet temurin@21
-          export JAVA_HOME="$(/usr/libexec/java_home -v 21)"
+          brew install --cask temurin@21
+          JAVA_HOME="$(/usr/libexec/java_home -v 21)"
           echo "JAVA_HOME=$JAVA_HOME" >> "$CM_ENV"
-          echo "$JAVA_HOME/bin" >> "$CM_ENV"
+          echo "PATH=$JAVA_HOME/bin:$PATH" >> "$CM_ENV"
 
       - name: Generate recompiler analysis
         script: |
