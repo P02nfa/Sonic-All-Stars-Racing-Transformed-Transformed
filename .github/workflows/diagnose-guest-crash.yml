@@ -1,16 +1,17 @@
-name: Diagnose guest crash addresses
+name: Audit indirect guest callbacks
 
 on:
   workflow_dispatch:
   push:
     paths:
       - '.github/workflows/diagnose-guest-crash.yml'
+      - 'tools/audit_indirect_targets.py'
 
 permissions:
   contents: read
 
 jobs:
-  diagnose:
+  audit:
     runs-on: ubuntu-latest
     steps:
       - name: Check out project
@@ -28,6 +29,12 @@ jobs:
         with:
           python-version: '3.12'
 
+      - name: Set up Java for Ghidra
+        uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '21'
+
       - name: Install analysis dependencies
         run: python -m pip install capstone pyelftools unicorn
 
@@ -36,39 +43,30 @@ jobs:
           mkdir -p original/lib/armeabi-v7a
           cp private-assets/lib/armeabi-v7a/libASN_App_Android_10_Unity.so original/lib/armeabi-v7a/
 
-      - name: Generate address-taken function map
-        run: python tools/data_tables.py
-
-      - name: Prepare minimal analysis indexes
-        shell: bash
-        run: |
-          mkdir -p analysis
-          printf 'entry,verdict\\n' > analysis/thumb_functions.csv
-          printf 'start,thumb\\n' > analysis/unnamed_code.csv
-          printf 'target,target_mode_bit\\n' > analysis/pcrel_code_addrs.csv
-          printf 'kind,addr,n_targets\\n' > analysis/indirect_branches.csv
-
-      - name: Lift crashing guest functions
+      - name: Generate real recompiler analysis
         shell: bash
         run: |
           set -euo pipefail
-          python - <<'PY'
-          import json, sys
-          sys.path.insert(0, "tools")
-          from lift import Program, lift_function
-          p = Program()
-          for addr in (0x007b98fc, 0x007f5e54, 0x007b949c):
-              code, info = lift_function(p, addr, "A")
-              name = f"fn_{addr:08x}"
-              with open(f"{name}.c.txt", "w") as f:
-                  f.write(code)
-              print(name, json.dumps(info, sort_keys=True))
-          PY
+          python tools/data_tables.py
+          GHIDRA_ZIP="$RUNNER_TEMP/ghidra.zip"
+          curl -fL "https://github.com/NationalSecurityAgency/ghidra/releases/download/Ghidra_12.2_build/ghidra_12.2_PUBLIC_20261016.zip" -o "$GHIDRA_ZIP"
+          unzip -q "$GHIDRA_ZIP" -d "$RUNNER_TEMP"
+          GHIDRA="$RUNNER_TEMP/ghidra_12.2_PUBLIC"
+          mkdir -p ghidra-export "$RUNNER_TEMP/ghidra-project"
+          "$GHIDRA/support/analyzeHeadless" "$RUNNER_TEMP/ghidra-project" SASRT -import "$GITHUB_WORKSPACE/original/lib/armeabi-v7a/libASN_App_Android_10_Unity.so" -scriptPath "$GITHUB_WORKSPACE/tools/ghidra" -postScript ExportListing.java "$GITHUB_WORKSPACE/ghidra-export" -deleteProject
+          python tools/pcrel_code_addrs.py ghidra-export
+          python tools/m1_analyze.py ghidra-export
 
-      - name: Upload lifted function source
+      - name: Audit indirect targets against lift entry seeds
+        run: python tools/audit_indirect_targets.py | tee indirect-target-audit.json
+
+      - name: Upload audit results
         uses: actions/upload-artifact@v4
         with:
-          name: guest-crash-source
-          path: fn_*.c.txt
+          name: indirect-target-audit
+          path: |
+            indirect-target-audit.json
+            analysis/indirect_branches.csv
+            analysis/code_pointers_in_data.csv
           if-no-files-found: error
           retention-days: 7
