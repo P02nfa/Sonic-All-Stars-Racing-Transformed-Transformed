@@ -91,3 +91,5 @@ print(json.dumps({
         if r.get("kind") in ("indirect_call", "indirect_jump") and r.get("unresolved") == "1"
     ),
 }, indent=2))
+
+# Re-run audit after correcting the World Tour disassembly address.
