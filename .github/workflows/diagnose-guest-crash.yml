@@ -38,6 +38,9 @@ jobs:
       - name: Install analysis dependencies
         run: python -m pip install capstone pyelftools unicorn
 
+      - name: Disassemble the crashing World Tour initializer
+        run: python tools/disasm.py 0x004e3e84 | tee setup-world-tour-disasm.txt
+
       - name: Prepare original library
         run: |
           mkdir -p original/lib/armeabi-v7a
@@ -66,6 +69,7 @@ jobs:
           name: indirect-target-audit
           path: |
             indirect-target-audit.json
+            setup-world-tour-disasm.txt
             analysis/indirect_branches.csv
             analysis/code_pointers_in_data.csv
           if-no-files-found: error
