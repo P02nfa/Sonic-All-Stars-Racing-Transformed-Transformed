@@ -93,3 +93,5 @@ print(json.dumps({
 }, indent=2))
 
 # Re-run audit after correcting the World Tour disassembly address.
+
+# Trigger audit with corrected ELF disassembly address (0x003e3e84).
