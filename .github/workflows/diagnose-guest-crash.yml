@@ -39,7 +39,9 @@ jobs:
         run: python -m pip install capstone pyelftools unicorn
 
       - name: Disassemble the crashing World Tour initializer
-        run: set -o pipefail
+        shell: bash
+        run: |
+          set -o pipefail
           python tools/disasm.py 0x003e3e84 2>&1 | tee setup-world-tour-disasm.txt
           test -s setup-world-tour-disasm.txt
 
