@@ -47,7 +47,7 @@ jobs:
         shell: bash
         run: |
           set -euo pipefail
-          python tools/disasm.py 0x004e3e84 2>&1 | tee setup-world-tour-disasm.txt
+          python tools/disasm.py 0x004d3e84 2>&1 | tee setup-world-tour-disasm.txt
           test -s setup-world-tour-disasm.txt
 
       - name: Generate real recompiler analysis
